@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中山様 障害年金申請ダッシュボード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #F9FAFB; /* Warm neutral light gray */
+            color: #1F2937;
+        }
+
+        /* <!-- Chosen Palette: Warm Calm Professional (Slate, Teal accents, Soft Gray backgrounds) -->
+        */
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        /* Custom scrollbar for task list */
+        .task-list-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .task-list-scroll::-webkit-scrollbar-track {
+            background: #F3F4F6; 
+        }
+        .task-list-scroll::-webkit-scrollbar-thumb {
+            background: #D1D5DB; 
+            border-radius: 10px;
+        }
+        .task-list-scroll::-webkit-scrollbar-thumb:hover {
+            background: #9CA3AF; 
+        }
+
+        .tab-btn.active {
+            border-bottom: 2px solid #0D9488; /* Teal-600 */
+            color: #0D9488;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Application Structure Plan: 
+        This SPA is designed as a Consultant Dashboard to manage the specific case of Mr. Nakayama.
+        It uses a tabbed interface to organize the complex information discussed in the meeting into digestible chunks:
+        1. 概要 (Overview): Quick reference for client profile and medical status.
+        2. スケジュール (Timeline): Visualizing the abstract discussion about submission and payment dates.
+        3. 費用・シミュレーション (Financials): A chart breakdown of the retroactive claim and consultant fees, clarifying a complex financial explanation.
+        4. アクションプラン (Action Plan): An interactive to-do list categorizing tasks for the consultant vs. the client to ensure progress.
+        This structure prioritizes actionable insights and clear visualization of the timeline/fees over a simple chronological transcript summary.
+    -->
+
+    <!-- Visualization & Content Choices: 
+        1. Overview: Text block & tags -> Goal: Inform -> Method: HTML/Tailwind styling -> Justifies quick scanning.
+        2. Timeline: Vertical steps -> Goal: Change/Process -> Method: HTML/CSS styled timeline -> Clarifies the long wait time and key milestones discussed in the transcript.
+        3. Financials: Doughnut Chart -> Goal: Proportions/Relationships -> Method: Chart.js Canvas -> Visually separates client's net gain from consultant fees to build trust and clarity. NO SVG.
+        4. Action Plan: Interactive Checklists -> Goal: Organize/Interact -> Method: Vanilla JS + HTML -> Allows the consultant to actively use the tool to track progress. NO SVG/Mermaid.
+    -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800 tracking-tight">障害年金申請 プロジェクト</h1>
+                <p class="text-sm text-gray-500 mt-1">依頼人: <span class="font-semibold text-gray-700">中山 秀昭 様</span> | 最終面談: 2026年3月9日</p>
+            </div>
+            <div class="hidden md:flex items-center space-x-2">
+                <span class="px-3 py-1 bg-teal-100 text-teal-800 text-xs font-bold rounded-full">ステータス: ヒアリング進行中</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <!-- Navigation Tabs -->
+        <div class="border-b border-gray-200 mb-6">
+            <nav class="-mb-px flex space-x-6" aria-label="Tabs" id="nav-tabs">
+                <button onclick="switchTab('overview')" class="tab-btn active w-1/4 py-4 px-1 text-center border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    📋 基本情報・概要
+                </button>
+                <button onclick="switchTab('timeline')" class="tab-btn w-1/4 py-4 px-1 text-center border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    📅 スケジュール
+                </button>
+                <button onclick="switchTab('financials')" class="tab-btn w-1/4 py-4 px-1 text-center border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    💰 費用シミュレーション
+                </button>
+                <button onclick="switchTab('tasks')" class="tab-btn w-1/4 py-4 px-1 text-center border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    ✅ 今後のアクション
+                </button>
+            </nav>
+        </div>
+
+        <!-- Tab Contents -->
+        
+        <!-- 1. Overview Tab -->
+        <div id="tab-overview" class="tab-content animate-fade-in">
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-2">セッションの目的と現在地</h2>
+                <p class="text-gray-600">
+                    3月9日に実施した中山様との初回（詳細）ヒアリング内容の整理画面です。対象傷病は「パーキンソン病」となります。社労士側としてパーキンソン病の案件は初のケースとなるため、症状のヒアリングや就労状況の確認を特に慎重に進める必要があります。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Client Profile Card -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h3 class="text-md font-bold text-gray-800 mb-4 border-b pb-2">👤 依頼人プロフィール</h3>
+                    <ul class="space-y-3">
+                        <li class="flex justify-between">
+                            <span class="text-gray-500">氏名</span>
+                            <span class="font-medium text-gray-900">中山 秀昭 様</span>
+                        </li>
+                        <li class="flex justify-between">
+                            <span class="text-gray-500">傷病名</span>
+                            <span class="font-medium text-teal-700 bg-teal-50 px-2 rounded">パーキンソン病</span>
+                        </li>
+                        <li class="flex justify-between">
+                            <span class="text-gray-500">現在の通院先</span>
+                            <span class="font-medium text-gray-900">順天堂大学医学部附属順天堂医院</span>
+                        </li>
+                        <li class="flex justify-between">
+                            <span class="text-gray-500">通院頻度</span>
+                            <span class="font-medium text-gray-900">月1回（症状悪化時は月2回）</span>
+                        </li>
+                        <li class="flex justify-between">
+                            <span class="text-gray-500">処方状況</span>
+                            <span class="font-medium text-gray-900">月に1回、1ヶ月分の薬を処方</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Strategic Notes Card -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h3 class="text-md font-bold text-gray-800 mb-4 border-b pb-2">📝 申請方針・特記事項</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-700">【遡及請求の可能性】</p>
+                            <p class="text-sm text-gray-600 mt-1">最大で約1年10ヶ月分の遡及請求が可能と見込まれる（障害等級3級相当と仮定した場合）。</p>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-gray-700">【社労士側の留意点】</p>
+                            <p class="text-sm text-gray-600 mt-1">パーキンソン病は症状の波（On/Off現象など）があるため、「症状が悪い時」の日常生活能力を適切に診断書・申立書に反映させる必要がある。順天堂医院の主治医との連携が鍵。</p>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-gray-700">【就労状況について】</p>
+                            <p class="text-sm text-gray-600 mt-1">現在の就労状況（労働への制限、職場での配慮事項等）を詳細にヒアリングし、申立書に具体的に記載する必要がある。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Timeline Tab -->
+        <div id="tab-timeline" class="tab-content hidden animate-fade-in">
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-2">申請から受給までのスケジュール見込み</h2>
+                <p class="text-gray-600">
+                    4月中の年金事務所への請求書類提出を目標とした場合の、審査期間および初回支払いまでのタイムラインです。
+                </p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 max-w-4xl mx-auto">
+                <div class="relative border-l-2 border-teal-500 ml-4 md:ml-12 space-y-8 pb-4">
+                    
+                    <!-- Step 1 -->
+                    <div class="relative">
+                        <div class="absolute -left-10 mt-1.5 w-8 h-8 rounded-full bg-teal-100 border-4 border-white flex items-center justify-center text-xl shadow">
+                            📄
+                        </div>
+                        <div class="pl-6">
+                            <h4 class="text-lg font-bold text-gray-900">請求書提出</h4>
+                            <span class="inline-block px-2 py-1 mt-1 mb-2 text-xs font-semibold text-teal-800 bg-teal-100 rounded">2026年4月中</span>
+                            <p class="text-sm text-gray-600">年金事務所へ書類一式を提出。<br>※4月7日提出でも4月30日提出でも「4月提出分」として取り扱われます。</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div class="relative">
+                        <div class="absolute -left-10 mt-1.5 w-8 h-8 rounded-full bg-gray-100 border-4 border-white flex items-center justify-center text-xl shadow">
+                            ⏳
+                        </div>
+                        <div class="pl-6">
+                            <h4 class="text-lg font-bold text-gray-900">審査期間</h4>
+                            <span class="inline-block px-2 py-1 mt-1 mb-2 text-xs font-semibold text-gray-700 bg-gray-200 rounded">2026年5月〜7月</span>
+                            <p class="text-sm text-gray-600">日本年金機構による審査が行われます。平均して約3ヶ月間の期間を要します。</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div class="relative">
+                        <div class="absolute -left-10 mt-1.5 w-8 h-8 rounded-full bg-blue-100 border-4 border-white flex items-center justify-center text-xl shadow">
+                            📫
+                        </div>
+                        <div class="pl-6">
+                            <h4 class="text-lg font-bold text-gray-900">支給決定通知書の到着</h4>
+                            <span class="inline-block px-2 py-1 mt-1 mb-2 text-xs font-semibold text-blue-800 bg-blue-100 rounded">2026年7月下旬頃</span>
+                            <p class="text-sm text-gray-600">審査結果が記された通知書が中山様のご自宅に郵送されます。支給決定の場合、5月分からの年金受給権が発生します。</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 4 -->
+                    <div class="relative">
+                        <div class="absolute -left-10 mt-1.5 w-8 h-8 rounded-full bg-yellow-100 border-4 border-white flex items-center justify-center text-xl shadow">
+                            💴
+                        </div>
+                        <div class="pl-6">
+                            <h4 class="text-lg font-bold text-gray-900">初回年金振込 ＆ 報酬支払い</h4>
+                            <span class="inline-block px-2 py-1 mt-1 mb-2 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded">2026年8月15日頃</span>
+                            <p class="text-sm text-gray-600">
+                                指定口座へ初回振込が行われます（5月、6月、7月の3ヶ月分）。<br>
+                                <strong>【報酬精算】</strong>この振り込まれた3ヶ月分のうち、2ヶ月分を基本成功報酬としていただきます。手出しの費用は発生しません。<br>
+                                ※遡及請求が認められた場合は、併せて遡及分の振込および遡及報酬（15%）の精算も行います。
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Financials Tab -->
+        <div id="tab-financials" class="tab-content hidden animate-fade-in">
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-2">費用・受給額シミュレーション</h2>
+                <p class="text-gray-600">
+                    面談でご説明した、報酬体系および「遡及請求」が認められた場合の概算金額のブレイクダウンです。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Explainer text -->
+                <div class="space-y-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 border-l-4 border-l-teal-500">
+                        <h3 class="font-bold text-gray-800 mb-2">🏢 基本報酬（成功報酬）</h3>
+                        <p class="text-sm text-gray-600">
+                            年金受給が決定した場合、<strong>初回に振り込まれる金額（通常3ヶ月分）の中から、2ヶ月分相当額</strong>を社労士報酬として頂戴します。中山様が持ち出しで事前にお支払いいただく必要はございません。
+                        </p>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 border-l-4 border-l-blue-500">
+                        <h3 class="font-bold text-gray-800 mb-2">🕰️ 遡及請求（過去分の請求）について</h3>
+                        <p class="text-sm text-gray-600 mb-3">
+                            今回は約1年10ヶ月分の遡及請求ができる可能性があります。<br>
+                            障害等級3級と仮定した場合、<strong>約100万円</strong>が一括で振り込まれる計算となります。
+                        </p>
+                        <div class="bg-gray-50 p-4 rounded-md">
+                            <p class="text-sm font-semibold text-gray-700">遡及請求分の報酬体系：</p>
+                            <p class="text-sm text-gray-600">遡及受給できた金額の <strong>15%</strong> を加算して頂戴します。<br>※残りの85%は中山様のお手元に残ります。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart container -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col items-center">
+                    <h3 class="font-bold text-gray-800 mb-4 text-center">遡及請求 100万円受給時の内訳シミュレーション</h3>
+                    <!-- CRITICAL: Chart strictly contained within rules -->
+                    <div class="chart-container">
+                        <canvas id="financialChart"></canvas>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-4 text-center">※上記は3級を前提とした概算であり、実際の受給額を保証するものではありません。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Tasks Tab -->
+        <div id="tab-tasks" class="tab-content hidden animate-fade-in flex flex-col h-full">
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-2">今後のアクションプラン</h2>
+                <p class="text-gray-600">
+                    4月申請に向けた、当事務所（社労士）と中山様それぞれのタスクリストです。完了したものはチェックを入れて進捗を管理します。
+                </p>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="mb-6">
+                <div class="flex justify-between text-sm font-medium text-gray-700 mb-1">
+                    <span>全体進捗</span>
+                    <span id="progress-text">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-teal-600 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 flex-grow">
+                <!-- Consultant Tasks -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col h-[500px]">
+                    <div class="p-4 border-b bg-gray-50 rounded-t-xl flex justify-between items-center">
+                        <h3 class="font-bold text-gray-800">🧑‍💼 社労士のタスク</h3>
+                        <span class="text-xs px-2 py-1 bg-gray-200 rounded text-gray-600" id="consultant-count">0/0</span>
+                    </div>
+                    <div class="p-4 flex-grow overflow-y-auto task-list-scroll" id="consultant-tasks">
+                        <!-- Tasks injected by JS -->
+                    </div>
+                </div>
+
+                <!-- Client Tasks -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col h-[500px]">
+                    <div class="p-4 border-b bg-teal-50 rounded-t-xl flex justify-between items-center">
+                        <h3 class="font-bold text-teal-900">👤 中山様のタスク</h3>
+                        <span class="text-xs px-2 py-1 bg-teal-200 rounded text-teal-800" id="client-count">0/0</span>
+                    </div>
+                    <div class="p-4 flex-grow overflow-y-auto task-list-scroll" id="client-tasks">
+                        <!-- Tasks injected by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-auto py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-sm text-gray-500">
+            &copy; 2026 社労士事務所 - 障害年金申請実務管理システム
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 1. Navigation Logic ---
+        function switchTab(tabId) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+            });
+            // Remove active class from all buttons
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            // Show selected tab content
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            
+            // Add active class to clicked button
+            event.currentTarget.classList.add('active');
+
+            // Trigger chart render if financials tab is clicked and chart doesn't exist
+            if (tabId === 'financials' && !window.myChart) {
+                initChart();
+            }
+        }
+
+        // --- 2. Chart.js Logic ---
+        let financialChartInstance = null;
+        
+        function initChart() {
+            const ctx = document.getElementById('financialChart').getContext('2d');
+            
+            const data = {
+                labels: ['中山様 お受取額 (85%)', '社労士 成功報酬 (15%)'],
+                datasets: [{
+                    data: [850000, 150000],
+                    backgroundColor: [
+                        '#14B8A6', // Teal-500
+                        '#64748B'  // Slate-500
+                    ],
+                    hoverBackgroundColor: [
+                        '#0D9488', // Teal-600
+                        '#475569'  // Slate-600
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            };
+
+            const options = {
+                responsive: true,
+                maintainAspectRatio: false, // CRITICAL: Allows CSS to control height
+                cutout: '60%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            font: { family: "'Noto Sans JP', sans-serif" }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed !== null) {
+                                    // Format as currency
+                                    label += new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' }).format(context.parsed);
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                }
+            };
+
+            window.myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: data,
+                options: options
+            });
+        }
+
+        // --- 3. Task Management Logic ---
+        const taskData = {
+            consultant: [
+                { id: 'c1', text: '年金事務所にて納付要件の確認', completed: true },
+                { id: 'c2', text: '受診状況等証明書の取得手配（必要な場合）', completed: false },
+                { id: 'c3', text: '順天堂大学病院宛の「診断書作成依頼書」の作成', completed: false },
+                { id: 'c4', text: '中山様への就労・日常生活ヒアリングの実施', completed: false },
+                { id: 'c5', text: '病歴・就労状況等申立書の原案作成', completed: false },
+                { id: 'c6', text: '4月中の年金事務所への提出（申請代行）', completed: false }
+            ],
+            client: [
+                { id: 'u1', text: '年金手帳・基礎年金番号の提供', completed: true },
+                { id: 'u2', text: '発症時からの通院歴・就労状況のメモ作成', completed: false },
+                { id: 'u3', text: '順天堂大学病院の主治医へ診断書作成の打診', completed: false },
+                { id: 'u4', text: '社労士作成の申立書原案の確認・修正指示', completed: false },
+                { id: 'u5', text: '住民票・戸籍謄本等、添付書類の取得手配', completed: false }
+            ]
+        };
+
+        function renderTasks() {
+            renderTaskList('consultant-tasks', taskData.consultant, 'consultant');
+            renderTaskList('client-tasks', taskData.client, 'client');
+            updateProgress();
+        }
+
+        function renderTaskList(containerId, tasks, type) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = ''; // Clear existing
+            
+            tasks.forEach((task, index) => {
+                const taskEl = document.createElement('div');
+                taskEl.className = `flex items-start p-3 mb-2 rounded border transition-colors ${task.completed ? 'bg-gray-50 border-gray-200' : 'bg-white border-gray-300 hover:border-teal-400'}`;
+                
+                const checkboxId = `${type}-task-${index}`;
+                
+                taskEl.innerHTML = `
+                    <div class="flex items-center h-5">
+                        <input id="${checkboxId}" type="checkbox" class="w-4 h-4 text-teal-600 bg-gray-100 border-gray-300 rounded focus:ring-teal-500 cursor-pointer" ${task.completed ? 'checked' : ''} onchange="toggleTask('${type}', ${index})">
+                    </div>
+                    <div class="ml-3 text-sm">
+                        <label for="${checkboxId}" class="font-medium ${task.completed ? 'text-gray-400 line-through' : 'text-gray-700 cursor-pointer'}">${task.text}</label>
+                    </div>
+                `;
+                container.appendChild(taskEl);
+            });
+        }
+
+        window.toggleTask = function(type, index) {
+            taskData[type][index].completed = !taskData[type][index].completed;
+            renderTasks();
+        };
+
+        function updateProgress() {
+            let totalTasks = taskData.consultant.length + taskData.client.length;
+            let completedTasks = 
+                taskData.consultant.filter(t => t.completed).length + 
+                taskData.client.filter(t => t.completed).length;
+
+            // Update Counts
+            document.getElementById('consultant-count').innerText = `${taskData.consultant.filter(t => t.completed).length}/${taskData.consultant.length}`;
+            document.getElementById('client-count').innerText = `${taskData.client.filter(t => t.completed).length}/${taskData.client.length}`;
+
+            // Update Progress Bar
+            let percentage = totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
+            document.getElementById('progress-bar').style.width = `${percentage}%`;
+            document.getElementById('progress-text').innerText = `${percentage}%`;
+        }
+
+        // Initialize tasks on load
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTasks();
+        });
+
+    </script>
+</body>
+</html>
